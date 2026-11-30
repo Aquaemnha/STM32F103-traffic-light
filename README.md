@@ -5,6 +5,7 @@
 - **Phần cứng:** Kit XNUCLEO-F103RB (vi điều khiển STM32F103RB) kết hợp mạch mở rộng chuẩn Arduino/GROVE.
 - **Ngoại vi sử dụng:** 02 module đèn giao thông 3 màu, 02 module nút nhấn đôi (4 nút), cảm biến nhiệt độ - độ ẩm DHT20 và màn hình LCD 16×2 (giao tiếp I2C1).
 - **Công cụ phát triển:** STM32CubeIDE.
+- **Link Video Demo:** https://drive.google.com/file/d/1BM3X1GA13JdTik2zo85TBG1KHpX0zt-A/view  
 
 ---
 
