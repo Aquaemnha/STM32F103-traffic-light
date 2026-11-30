@@ -9,7 +9,7 @@
 ---
 
 ## 2. Thành viên và phân công
-| Họ tên | MSSV | GitHub | Phần việc phụ trách | Tỷ lệ |
+| Họ tên | MSSV | GitHub | Phần việc phụ trách | % |
 |---|---|---|---|---|
 | Nguyễn Anh Khoa | 2411613 | [Aquaemnha](https://github.com/Aquaemnha) | Thiết lập repo GitHub, cấu hình `.ioc`, hiện thực `global`, `scheduler`, `software_timer`,  `fsm_automatic`, `fsm_manual`, `fsm_tuning`, kiểm thử phần cứng | 50% |
 | Nguyễn Minh Khôi | 2411708 | [minKhoiKhoi](https://github.com/minKhoiKhoi) | Hiện thực  `button`, `lcd`, `dht20`, `traffic_light`, tích hợp `main.c`, thiết kế giao diện LCD 16×2, biên soạn tài liệu & `README.md` | 50% |
@@ -81,7 +81,7 @@
 ### 5.1 Mở dự án trên STM32CubeIDE
 1. Clone repository về máy:
    ```bash
-   git clone https://github.com/<tai-khoan>/<ten-repo>.git
+   git clone https://github.com/Aquaemnha/STM32F103-traffic-light.git
    ```
 2. Mở **STM32CubeIDE** $\rightarrow$ **File** $\rightarrow$ **Open Projects from File System...** $\rightarrow$ chọn thư mục dự án vừa clone.
 
