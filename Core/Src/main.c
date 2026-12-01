@@ -22,6 +22,17 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdio.h>
+#include "global.h"
+#include "scheduler.h"
+#include "software_timer.h"
+#include "button.h"
+#include "traffic_light.h"
+#include "lcd.h"
+#include "dht20.h"
+#include "fsm_automatic.h"
+#include "fsm_manual.h"
+#include "fsm_tuning.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -58,6 +69,105 @@ static void MX_TIM2_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+    if (htim->Instance == TIM2) {
+        SCH_Update(); // Goi moi 10ms
+    }
+}
+
+void task_system_fsm(void) {
+    fsm_automatic_run();
+    fsm_manual_run();
+    fsm_tuning_run();
+}
+
+void task_lcd_update(void) {
+    char line1[17];
+    char line2[17];
+
+    // Tính số giây đếm ngược còn lại của timer 0 (làm tròn lên theo giây)
+    uint32_t rem_ms = getTimerRemainingMs(0);
+    uint8_t rem_s = (rem_ms + 999) / 1000;
+    uint8_t amber_s = time_amber / 1000;
+
+    switch (status) {
+        case AUTO_RED1_GREEN2:
+            snprintf(line1, sizeof(line1), "AUTO R1:%02d G2:%02d", rem_s + amber_s, rem_s);
+            snprintf(line2, sizeof(line2), "1M   %4.1fC %4.1f%%", temperature, humidity);
+            break;
+
+        case AUTO_RED1_AMBER2:
+            snprintf(line1, sizeof(line1), "AUTO R1:%02d Y2:%02d", rem_s, rem_s);
+            snprintf(line2, sizeof(line2), "1M   %4.1fC %4.1f%%", temperature, humidity);
+            break;
+
+        case AUTO_GREEN1_RED2:
+            snprintf(line1, sizeof(line1), "AUTO G1:%02d R2:%02d", rem_s, rem_s + amber_s);
+            snprintf(line2, sizeof(line2), "1M   %4.1fC %4.1f%%", temperature, humidity);
+            break;
+
+        case AUTO_AMBER1_RED2:
+            snprintf(line1, sizeof(line1), "AUTO Y1:%02d R2:%02d", rem_s, rem_s);
+            snprintf(line2, sizeof(line2), "1M   %4.1fC %4.1f%%", temperature, humidity);
+            break;
+
+        case MAN_RED1_GREEN2:
+            snprintf(line1, sizeof(line1), "MANUAL  W1:RED  ");
+            snprintf(line2, sizeof(line2), "1T2M3A  W2:GREEN");
+            break;
+
+        case MAN_GREEN1_RED2:
+            snprintf(line1, sizeof(line1), "MANUAL  W1:GREEN");
+            snprintf(line2, sizeof(line2), "1T2M3A  W2:RED  ");
+            break;
+
+        case MAN_WAIT_TO_RED1_GREEN2:
+        case MAN_WAIT_TO_GREEN1_RED2:
+            snprintf(line1, sizeof(line1), "MANUAL  WAITING ");
+            snprintf(line2, sizeof(line2), "1T2M3A  YELLOW2s");
+            break;
+
+        case TUN_GREEN:
+            snprintf(line1, sizeof(line1), "TUNE R%02d>G%02d Y%02d",
+                     fsm_tuning_get_red(), fsm_tuning_get_green(), fsm_tuning_get_amber());
+            snprintf(line2, sizeof(line2), "1T2+3-4S   %s",
+                     fsm_tuning_is_saved() ? "SAVED" : "     ");
+            break;
+
+        case TUN_AMBER:
+            snprintf(line1, sizeof(line1), "TUNE R%02d G%02d>Y%02d",
+                     fsm_tuning_get_red(), fsm_tuning_get_green(), fsm_tuning_get_amber());
+            snprintf(line2, sizeof(line2), "1A2+3-4S   %s",
+                     fsm_tuning_is_saved() ? "SAVED" : "     ");
+            break;
+
+        case TUN_WAIT_AUTO:
+            snprintf(line1, sizeof(line1), "TUNING  WAITING ");
+            snprintf(line2, sizeof(line2), "1A2+3-4SYELLOW2s");
+            break;
+
+        default:
+            snprintf(line1, sizeof(line1), "SYSTEM INIT     ");
+            snprintf(line2, sizeof(line2), "                ");
+            break;
+    }
+
+    lcd_goto_XY(0, 0);
+    lcd_send_string(line1);
+    lcd_goto_XY(1, 0);
+    lcd_send_string(line2);
+}
+
+// One-shot task doc ket qua DHT20 sau khi kich do 100ms
+void task_dht20_read_oneshot(void) {
+    dht20_read_data(&temperature, &humidity);
+}
+
+// Task dinh ky kich hoat cam bien DHT20 moi 2 giay
+void task_dht20_trigger(void) {
+    dht20_trigger_measurement();
+    SCH_Add_Task(task_dht20_read_oneshot, 10, 0); // 10 ticks = 100ms, one-shot
+}
 /* USER CODE END 0 */
 
 /**
@@ -91,6 +201,18 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  lcd_init();
+  dht20_init();
+  SCH_Init();
+
+  // Dang ky cac task vao scheduler (1 tick = 10ms)
+  SCH_Add_Task(button_reading,      0, 1);   // Doc nut nhan moi 10ms
+  SCH_Add_Task(timer_run,           0, 1);   // Cap nhat software timer moi 10ms
+  SCH_Add_Task(task_system_fsm,     0, 1);   // Chay may trang thai moi 10ms
+  SCH_Add_Task(task_lcd_update,     5, 10);  // Cap nhat LCD moi 100ms
+  SCH_Add_Task(task_dht20_trigger, 10, 200); // Doc cam bien DHT20 moi 2000ms
+
+  HAL_TIM_Base_Start_IT(&htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -100,6 +222,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	SCH_Dispatch_Tasks();
   }
   /* USER CODE END 3 */
 }
